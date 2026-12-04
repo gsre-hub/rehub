@@ -177,18 +177,22 @@ function dias(a,b){return Math.round((b-a)/864e5);}
 function corto(nombre){var p=String(nombre).split('–');return (p[1]||p[0]).trim();}
 
 /* ---------- modelo: todo sale del Libro ---------- */
+var AVISO_EST='Aviso inquilino';                         // avisos que llegan del formulario «RE Avisos»
+var RX_SEGURO=/seguro|seag|p[óo]liza|garant[íi]a indefinida/i; // garantías que cuentan como seguro de impago
 function modelo(R){
   var hoy=fecha(R.hoy), Y=hoy.getUTCFullYear(), Mo=hoy.getUTCMonth();
   var mesTxt=MESES[Mo]+' de '+Y;
   var inm=objs(R.inmuebles).filter(function(x){return x['Código']&&x['Código']!=='PERSONAL';}).map(function(x){
-    return {cod:x['Código'],nombre:x.Nombre,titular:x.Titular,pct:num(x['% titularidad'])/100||1,compra:fecha(x['Fecha compra']),precio:num(x['Precio compra']),moneda:String(x.Moneda||'').toUpperCase().trim()};});
+    return {cod:x['Código'],nombre:x.Nombre,titular:x.Titular,pct:num(x['% titularidad'])/100||1,compra:fecha(x['Fecha compra']),precio:num(x['Precio compra']),moneda:String(x.Moneda||'').toUpperCase().trim(),
+      gadq:num(x['Gastos adquisición']),hipIni:num(x['Hipoteca inicial']),valor:num(x['Valor estimado']),fval:fecha(x['Fecha valoración']),fuente:x['Fuente valoración']||'',mio:/gestas/i.test(x.Titular||'')};});
   var inq=objs(R.inquilinos).filter(function(x){return x.Piso&&x.ID&&x.ID.indexOf('Leyenda')!==0;});
   var ven=objs(R.vencimientos).filter(function(x){return x.ID;}).map(function(v){v.f=fecha(v.Vence);return v;});
   var inc=objs(R.incidencias).filter(function(x){return /^INC-/.test(x.ID);}).map(function(i){i.fc=fecha(i['Fecha de control']);return i;});
   var rec=objs(R.recibos).filter(function(x){return x['Nº'];});
   var mov=objs(R.movimientos).filter(function(x){return x.Fecha;}).map(function(m){
     return {piso:m.Inmueble,f:fecha(m.Fecha),tipo:m.Tipo,cat:m['Categoría fiscal'],con:m.Concepto,cp:m.Contraparte,imp:num(m['Importe €'])};});
-  var abiertas=inc.filter(function(i){return i.Estado&&i.Estado!=='Cerrada';});
+  var abiertas=inc.filter(function(i){return i.Estado&&i.Estado!=='Cerrada'&&i.Estado!==AVISO_EST;});
+  var avisos=inc.filter(function(i){return i.Estado===AVISO_EST;}).sort(function(a,b){return (fecha(b.Alta)||0)-(fecha(a.Alta)||0);});
 
   // Cobros del mes: cobrado si hay recibo del mes o ingreso de renta en Movimientos este mes.
   var cobros=inq.filter(function(i){return i.Estado==='Vigente';}).map(function(i){
@@ -203,9 +207,9 @@ function modelo(R){
     var estado=(r||mv)?'cobrado':(isNaN(dia)?'sin-dia':(hoy.getUTCDate()>dia?'pendiente':'por-llegar'));
     var incid=abiertas.filter(function(x){return x.Piso===piso&&x.Tipo==='Impago'&&(!hab||x['Habitación / zona']===hab);})[0];
     var sale=fecha(i['Salida real']);
-    return {piso:piso,hab:hab,nombre:i['Inquilino/a'],renta:num(i['Renta €/mes']),fin:i['Fin de contrato / prórroga'],estado:estado,dia:dia,incid:incid,sale:sale,recibo:r,fianza:num(i['Fianza €'])};
+    return {piso:piso,hab:hab,nombre:i['Inquilino/a'],renta:num(i['Renta €/mes']),fin:i['Fin de contrato / prórroga'],estado:estado,dia:dia,incid:incid,sale:sale,recibo:r,fianza:num(i['Fianza €']),seguro:RX_SEGURO.test(i['Garantías (aval / seguro de impago)']||'')};
   });
-  return {hoy:hoy,Y:Y,Mo:Mo,mesTxt:mesTxt,inm:inm,inq:inq,ven:ven,inc:inc,abiertas:abiertas,rec:rec,mov:mov,cobros:cobros};
+  return {hoy:hoy,Y:Y,Mo:Mo,mesTxt:mesTxt,inm:inm,inq:inq,ven:ven,inc:inc,abiertas:abiertas,avisos:avisos,rec:rec,mov:mov,cobros:cobros};
 }
 
 // Resultado de explotación: ingresos + gastos + intereses (sin compra, mejoras, capital de hipoteca, fianzas ni movimientos entre socios).
@@ -218,6 +222,117 @@ function cuenta(piso,desde,hasta){
   });
   return {ing:ing,gas:gas,neto:ing+gas};
 }
+/* ---------- patrimonio y rentabilidad ----------
+ * NOI = rentas e ingresos − gastos de explotación (comunidad, reparaciones, seguros, servicios, suministros, tributos, gastos sin factura).
+ * Fuera del NOI: intereses y capital (van al flujo de caja), compra, mejoras y mobiliario (van al coste), fianzas, socios y no deducibles.
+ * Actual = últimos 12 meses (o desde la compra, anualizado). La hipoteca está apuntada por periodos en el Libro, así que la deuda
+ * se anualiza con lo pagado en el año en curso. Histórica = desde la compra (o desde el primer movimiento del Libro).
+ */
+var OPEX=['Comunidad','Reparación y conservación','Seguros','Servicios de terceros','Suministros','Tributos','Sin factura (no deducible)'];
+var FIN=['Intereses préstamo','Préstamo: capital'];
+function noiEn(cod,desde,hasta){
+  var n=0; M.mov.forEach(function(m){
+    if(m.piso!==cod||!m.f||(desde&&m.f<desde)||(hasta&&m.f>hasta)) return;
+    if(m.tipo==='Ingreso'||OPEX.indexOf(m.cat)>=0) n+=m.imp;
+  }); return n;
+}
+function patrimonio(p){
+  var cod=p.cod, hoy=M.hoy, ms=M.mov.filter(function(m){return m.piso===cod&&m.f;});
+  var suma=function(cats,d){return ms.filter(function(m){return cats.indexOf(m.cat)>=0&&(!d||m.f>=d);}).reduce(function(s,m){return s+m.imp;},0);};
+  var disp=ms.filter(function(m){return m.cat==='Préstamo: disposición';});
+  var hipIni=disp.length?disp.reduce(function(s,m){return s+m.imp;},0):p.hipIni;
+  var capPag=suma(['Préstamo: capital']);
+  var finRows=ms.filter(function(m){return FIN.indexOf(m.cat)>=0;});
+  var pendHasta=finRows.reduce(function(mx,m){return !mx||m.f>mx?m.f:mx;},null);
+  var pend=Math.max(0,hipIni+capPag);
+  var gadq=p.gadq||Math.max(0,-suma(['Gastos de adquisición']));
+  var mejoras=-suma(['Mejoras (amortizable)','Mobiliario (amortizable)']);
+  var coste=p.precio?p.precio+gadq+mejoras:0;
+  var propio=coste?coste-hipIni:0;
+  var patr=p.valor?p.valor-pend:0;
+  // Actual: últimos 12 meses (o desde la compra, anualizado)
+  var primer=ms.reduce(function(mn,m){return !mn||m.f<mn?m.f:mn;},null);
+  var hace12=new Date(hoy.getTime()-365*864e5);
+  var desde=[hace12,p.compra,primer].filter(Boolean).reduce(function(a,b){return a>b?a:b;});
+  var diasA=Math.max(1,dias(desde,hoy)), fac=365/diasA;
+  var noiA=noiEn(cod,desde,hoy)*fac;
+  // Deuda anual: lo pagado este año, repartido por los meses de cuota transcurridos
+  var Y=M.Y, enY=finRows.filter(function(m){return m.f.getUTCFullYear()===Y;});
+  var deudaA=0;
+  if(enY.length){
+    var d0=disp.filter(function(m){return m.f.getUTCFullYear()===Y;})[0];
+    var mIni=d0?d0.f.getUTCMonth()+1:0;
+    var mFin=enY.reduce(function(mx,m){return Math.max(mx,m.f.getUTCMonth());},0);
+    var meses=mFin-mIni+1;
+    if(meses>0) deudaA=enY.reduce(function(s,m){return s+m.imp;},0)*12/meses;
+  }
+  var flujoA=noiA+deudaA;
+  // Histórica
+  var desdeH=[p.compra,primer].filter(Boolean).reduce(function(a,b){return a>b?a:b;},null);
+  var noiH=desdeH?noiEn(cod,desdeH,hoy):0, deudaH=finRows.reduce(function(s,m){return s+m.imp;},0);
+  var anios=desdeH?Math.max(dias(desdeH,hoy)/365,1/12):0;
+  var sinDatos=!primer;
+  return {coste:coste,precio:p.precio,gadq:gadq,mejoras:mejoras,hipIni:hipIni,pend:pend,pendHasta:pendHasta,valor:p.valor,patr:patr,propio:propio,
+    act:{desde:desde,meses:Math.round(diasA/30.4),anualizado:diasA<330,noi:noiA,deuda:deudaA,flujo:flujoA,neta:coste&&!sinDatos?noiA/coste:null,coc:propio>0&&!sinDatos?flujoA/propio:null,sinDatos:sinDatos},
+    hist:{desde:desdeH,anios:anios,noi:noiH,deuda:deudaH,flujo:noiH+deudaH,neta:coste&&anios&&!sinDatos?noiH/anios/coste:null,coc:propio>0&&anios&&!sinDatos?(noiH+deudaH)/anios/propio:null}};
+}
+function pct(x){return x==null||!isFinite(x)?'—':(x*100).toFixed(1).replace('.',',')+' %';}
+function vPatrimonio(p){
+  var P=patrimonio(p), cod=p.cod, modo=VISTA.pv||'act', R=P[modo];
+  var parte=p.pct<1?function(n){return eur(n*p.pct,false,cod);}:null;
+  var h='<div class="sec"><h2>Patrimonio y rentabilidad</h2><div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px">';
+  if(!P.valor) h+='<div class="s">Falta el «Valor estimado» en la pestaña Inmuebles.</div>';
+  else h+='<div class="stats" style="border:0;padding:0"><div><span>Valor estimado</span><b>'+eur(P.valor,false,cod)+'</b></div><div><span>Hipoteca pendiente</span><b>'+(P.pend?eur(-P.pend,false,cod):'—')+'</b></div><div><span>'+(p.pct<1?'Patrimonio (tu parte)':'Patrimonio')+'</span><b class="ok">'+(parte?parte(P.patr):eur(P.patr,false,cod))+'</b></div></div>'+
+    '<div class="s" style="font-size:11px">'+esc(P.fuente||p.fuente||'')+(p.fval?' · valorado el '+dd(p.fval)+'/'+p.fval.getUTCFullYear():'')+(P.pendHasta&&P.pend?' · hipoteca según el Libro hasta el '+dd(P.pendHasta)+'/'+P.pendHasta.getUTCFullYear():'')+'</div>';
+  h+='<div class="seg" style="margin:0">'+[['act','Actual (12 meses)'],['hist','Histórica']].map(function(x){return '<button class="'+(x[0]===modo?'on':'')+'" onclick="VISTA.pv=\''+x[0]+'\';pintar()">'+x[1]+'</button>';}).join('')+'</div>';
+  var lbl=modo==='act'?'/año':(R.anios?' en '+(R.anios>=1?R.anios.toFixed(1).replace('.',',')+' años':Math.round(R.anios*12)+' meses'):'');
+  h+='<div class="stats" style="border:0;padding:0"><div><span>NOI'+esc(lbl)+'</span><b>'+eur(R.noi,false,cod)+'</b></div><div><span>Hipoteca'+esc(lbl)+'</span><b>'+(R.deuda?eur(R.deuda,false,cod):'—')+'</b></div><div><span>Flujo de caja'+esc(lbl)+'</span><b class="'+(R.flujo>=0?'ok':'bad')+'">'+eur(R.flujo,false,cod)+'</b></div></div>';
+  h+='<div class="stats" style="border:0;padding:0"><div><span>Rent. neta'+(modo==='hist'?' media':'')+'</span><b>'+pct(R.neta)+'</b></div><div><span>Sobre lo aportado</span><b>'+pct(R.coc)+'</b></div><div><span>Coste total</span><b>'+(P.coste?eur(P.coste,false,cod):'—')+'</b></div></div>';
+  var notas=[];
+  if(P.act.sinDatos) notas.push('Todavía no hay movimientos de este piso en el Libro.');
+  else if(modo==='act'&&R.anualizado) notas.push('Anualizado con '+R.meses+' meses de datos.');
+  if(modo==='hist'&&R.desde&&p.compra&&R.desde>p.compra) notas.push('El Libro tiene datos desde el '+dd(R.desde)+'/'+R.desde.getUTCFullYear()+'.');
+  if(P.coste) notas.push('Coste = compra '+eur(P.precio,false,cod)+' + gastos '+eur(P.gadq,false,cod)+(P.mejoras?' + mejoras y muebles '+eur(P.mejoras,false,cod):'')+'. Capital propio: '+eur(P.propio,false,cod)+'.');
+  else notas.push('Sin precio de compra en Inmuebles: no se puede calcular la rentabilidad.');
+  if(!P.gadq&&P.coste) notas.push('Faltan los gastos de compra.');
+  notas.push('NOI = rentas − gastos del piso (sin hipoteca ni impuestos). Flujo = NOI − cuota de la hipoteca.');
+  h+='<div class="s" style="font-size:11px">'+notas.map(esc).join(' ')+'</div></div></div>';
+  return h;
+}
+
+/* ---------- avisos de inquilinos (formulario RE Avisos) ---------- */
+var DESC_PEND='', AV_BUSY='';
+function filaAviso(i){
+  var b=AV_BUSY===i.ID;
+  return '<div class="it" style="flex-direction:column;align-items:stretch;gap:8px">'+
+    '<div class="row" style="align-items:flex-start">'+prioBadge(i)+'<div class="sp"><div class="t">'+esc(i['Descripción'])+'</div><div class="s">'+esc(i.ID)+' · '+esc(i.Piso)+(i['Habitación / zona']&&i['Habitación / zona']!=='—'?' · '+esc(i['Habitación / zona']):'')+' · '+esc(String(i['Afecta a / contraparte']).replace(/\s*\(aviso del inquilino\)/,''))+' · '+esc(i.Alta)+'</div>'+
+    (i['Siguiente paso']&&i['Siguiente paso']!=='Clasificar el aviso'?'<div class="s">'+esc(String(i['Siguiente paso']).replace(/^Clasificar el aviso\.\s*/,''))+'</div>':'')+
+    (/^https?:/.test(i.Enlace)?'<div class="s"><a href="'+esc(i.Enlace)+'" target="_blank">Ver fotos</a></div>':'')+'</div></div>'+
+    '<div class="btns" style="margin:0"><button class="btn pri" '+(b?'disabled':'')+' onclick="convertirAviso(\''+i.ID+'\')">'+(b?'Guardando…':'Convertir en incidencia')+'</button>'+
+    '<button class="btn" '+(b?'disabled':'')+' onclick="descartarAviso(\''+i.ID+'\')">'+(DESC_PEND===i.ID?'¿Seguro? Toca otra vez':'Descartar')+'</button></div></div>';
+}
+function secAvisos(){
+  if(!M.avisos.length) return '';
+  return '<div class="sec"><h2>Avisos de inquilinos ('+M.avisos.length+')</h2><div class="card list" style="border-color:var(--warnln)">'+M.avisos.map(filaAviso).join('')+'</div></div>';
+}
+function convertirAviso(id){
+  var i=M.inc.filter(function(x){return x.ID===id;})[0]; if(!i) return;
+  if(!navigator.onLine) return avisar('Sin conexión: para clasificar un aviso hace falta internet.');
+  AV_BUSY=id; DESC_PEND=''; pintar();
+  var sig=String(i['Siguiente paso']||'').replace(/^Clasificar el aviso\.?\s*/,'');
+  api('editarIncidencia',{id:id,estado:'Abierta',siguiente:sig||'Organizar la reparación',control:isoDe(i['Fecha de control'])||hoyISO(),prioridad:i.Prioridad||'Media'})
+    .then(function(){AV_BUSY='';avisar(id+' pasa a incidencia abierta.');cargar();})
+    .catch(function(e){AV_BUSY='';ULT_ERR='No se ha podido convertir '+id+': '+e.message;pintar();});
+}
+function descartarAviso(id){
+  if(DESC_PEND!==id){DESC_PEND=id;pintar();setTimeout(function(){if(DESC_PEND===id){DESC_PEND='';pintar();}},4000);return;}
+  if(!navigator.onLine) return avisar('Sin conexión: para descartar un aviso hace falta internet.');
+  DESC_PEND=''; AV_BUSY=id; pintar();
+  api('editarIncidencia',{id:id,estado:'Cerrada',cierre:'Descartado (aviso de inquilino)'})
+    .then(function(){AV_BUSY='';avisar(id+' descartado.');cargar();})
+    .catch(function(e){AV_BUSY='';ULT_ERR='No se ha podido descartar '+id+': '+e.message;pintar();});
+}
+
 function prioBadge(i){var p=(i.Prioridad||'').toLowerCase();if(!p)return '';return '<span class="badge b-'+esc(p)+'">'+esc(p.toUpperCase())+'</span>';}
 function ordenInc(a,b){var pa={alta:0,media:1,baja:2}[(a.Prioridad||'').toLowerCase()],pb={alta:0,media:1,baja:2}[(b.Prioridad||'').toLowerCase()];
   pa=pa==null?1.5:pa;pb=pb==null?1.5:pb;if(pa!==pb)return pa-pb;
@@ -242,6 +357,7 @@ function vHoy(){
   h+='<div class="tiles"><button class="tile" onclick="ir(\'#semana\')"><b>'+vencNoHechos+'</b><span>vencen en 7 días</span></button>'+
      '<button class="tile'+(pend.length?' warn':'')+'" onclick="ir(\'#cobros\')"><b>'+pend.length+'</b><span>'+(pend.length===1?'cobro pendiente':'cobros pendientes')+'</span></button>'+
      '<button class="tile" onclick="nav(\'inc\')"><b>'+M.abiertas.length+'</b><span>incidencias abiertas</span></button></div>';
+  h+=secAvisos();
   // Próximos 7 días
   h+='<div class="sec" id="semana"><div class="sech"><h2>Próximos 7 días</h2></div><div class="card list">';
   if(!prox.length) h+='<div class="empty">Nada que venza esta semana.</div>';
@@ -306,6 +422,14 @@ function estadoPiso(cod){
 function vPisos(){
   var ini=new Date(Date.UTC(M.Y,0,1));
   var h='<div class="top"><h1>Mis pisos</h1></div><div class="sec" style="padding-top:4px;gap:10px">';
+  var mios=M.inm.filter(function(p){return p.mio&&p.valor&&monedaDe(p.cod)==='EUR';}), otros=M.inm.filter(function(p){return !p.mio&&p.valor;});
+  if(mios.length){
+    var tot=0,cos=0; mios.forEach(function(p){var P=patrimonio(p);tot+=P.patr*p.pct;cos+=P.pend*p.pct;});
+    var val=mios.reduce(function(s,p){return s+p.valor*p.pct;},0);
+    h+='<div class="card" style="padding:14px"><div class="s">Mi patrimonio inmobiliario</div><div style="font-size:26px;font-weight:650;color:var(--ok)">'+eur(tot)+'</div>'+
+      '<div class="s">Valor '+eur(val)+' − hipotecas '+eur(cos)+' · '+mios.map(function(p){return esc(p.cod)+(p.pct<1?' ('+Math.round(p.pct*100)+' %)':'');}).join(', ')+'</div>'+
+      (otros.length?'<div class="s" style="margin-top:6px">Aparte: '+otros.map(function(p){return esc(p.cod)+' '+eur(patrimonio(p).patr,false,p.cod);}).join(' · ')+'</div>':'')+'</div>';
+  }
   M.inm.forEach(function(p){
     var cs=M.cobros.filter(function(c){return c.piso===p.cod;});
     var renta=cs.reduce(function(s,c){return s+c.renta;},0);
@@ -313,6 +437,8 @@ function vPisos(){
     var r=cuenta(p.cod,ini,null);
     var sub=cs.length===1?esc(cs[0].nombre.split(' ')[0])+' · '+esc(String(cs[0].fin).split(/[;(]/)[0]):(cs.length?cs.length+' habitaciones alquiladas':esc(p.titular));
     var pend=cs.some(function(c){return c.estado==='pendiente';});
+    var sinSeg=cs.filter(function(c){return !c.seguro;}).length;
+    if(sinSeg) sub+=' · <span class="bad">'+sinSeg+' sin seguro</span>';
     h+='<button class="card piso" style="'+(pend?'border-color:var(--warnln)':'')+'" onclick="ficha(\''+p.cod+'\')"><div class="row" style="align-items:flex-start"><div class="sp"><div class="code">'+esc(p.cod)+(p.pct<1?' · '+Math.round(p.pct*100)+' %':'')+'</div><div style="font-size:16px;font-weight:600">'+esc(corto(p.nombre))+'</div><div class="s">'+sub+'</div></div>'+estadoPiso(p.cod)+'</div>'+
       '<div class="stats"><div><span>Renta/mes</span><b>'+(renta?eur(renta,false,p.cod):'—')+'</b></div><div><span>'+(p.pct<1?'Tu parte, ':'Resultado ')+M.Y+'</span><b>'+(r.ing||r.gas?eur(r.neto*p.pct,false,p.cod):'—')+'</b></div><div><span>Incidencias</span><b class="'+(n>2?'bad':'')+'">'+n+'</b></div></div></button>';
   });
@@ -340,12 +466,13 @@ function vFicha(cod,per){
     '<div class="lbls">'+meses.map(function(m){return '<span>'+m.l+'</span>';}).join('')+'</div>'+
     '<div class="row s"><span class="sp">'+(renta&&p.precio?'Rentabilidad bruta s/ compra: '+(renta*12/p.precio*100).toFixed(1).replace('.',',')+' %':'')+'</span><span>'+esc(etiqueta)+'</span></div>'+
     '<div class="s" style="font-size:11px">Resultado = ingresos − gastos e intereses. No incluye compra, mejoras, capital de la hipoteca ni fianzas.</div></div></div>';
+  h+=vPatrimonio(p);
   // Inquilinos
   h+='<div class="sec"><h2>'+(cs.length>1?'Inquilinos':'Inquilino/a y contrato')+'</h2><div class="card list">';
   if(!cs.length) h+='<div class="empty">Sin inquilinos vigentes en el Libro.</div>';
   cs.forEach(function(c){
     var st={cobrado:'<span class="pill p-ok">Cobrado</span>',pendiente:'<span class="pill p-warn">Pendiente</span>','por-llegar':'<span class="pill p-mut">Por llegar</span>','sin-dia':'<span class="pill p-mut">Sin día de pago</span>'}[c.estado];
-    h+='<div class="it"><div class="sp"><div class="t">'+(c.hab?esc(c.hab)+' · ':'')+esc(c.nombre)+' · '+eur(c.renta,false,cod)+'/mes</div><div class="s clamp">'+(c.fin?esc(String(c.fin).split(/[;(]/)[0]):'')+(c.sale?' Sale el '+dd(c.sale):'')+'</div></div>'+st+'</div>';
+    h+='<div class="it"><div class="sp"><div class="t">'+(c.hab?esc(c.hab)+' · ':'')+esc(c.nombre)+' · '+eur(c.renta,false,cod)+'/mes</div><div class="s clamp">'+(c.fin?esc(String(c.fin).split(/[;(]/)[0]):'')+(c.sale?' Sale el '+dd(c.sale):'')+'</div>'+(c.seguro?'':'<div class="s bad">Sin seguro de impago</div>')+'</div>'+st+'</div>';
   });
   h+='</div></div>';
   // Vencimientos
@@ -376,6 +503,7 @@ function vInc(filtro){
   var pisos=['Todos'].concat(M.inm.map(function(p){return p.cod;})).concat(['—']);
   var is=M.abiertas.filter(function(i){return !filtro||filtro==='Todos'||i.Piso===filtro;}).sort(ordenInc);
   var h='<div class="top"><h1>Incidencias</h1><div class="s">'+M.abiertas.length+' abiertas · toca una para ver el siguiente paso</div></div>';
+  h+=secAvisos();
   h+='<div class="sec"><div class="chips">'+pisos.map(function(p){return '<button class="'+((filtro||'Todos')===p?'on':'')+'" onclick="VISTA={t:\'inc\',f:\''+p+'\'};pintar()">'+(p==='—'?'General':p)+'</button>';}).join('')+'</div>';
   h+='<div class="card list">';
   is.forEach(function(i){h+=filaInc(i,false);});
