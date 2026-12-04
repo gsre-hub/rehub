@@ -255,7 +255,9 @@ function patrimonio(p){
   var hace12=new Date(hoy.getTime()-365*864e5);
   var desde=[hace12,p.compra,primer].filter(Boolean).reduce(function(a,b){return a>b?a:b;});
   var diasA=Math.max(1,dias(desde,hoy)), fac=365/diasA;
-  var noiA=noiEn(cod,desde,hoy)*fac;
+  var ingA=0,opA=0; ms.forEach(function(m){if(m.f<desde||m.f>hoy)return;if(m.tipo==='Ingreso')ingA+=m.imp;else if(OPEX.indexOf(m.cat)>=0)opA+=m.imp;});
+  ingA*=fac; opA*=fac;
+  var noiA=ingA+opA;
   // Deuda anual: lo pagado este año, repartido por los meses de cuota transcurridos
   var Y=M.Y, enY=finRows.filter(function(m){return m.f.getUTCFullYear()===Y;});
   var deudaA=0;
@@ -272,32 +274,66 @@ function patrimonio(p){
   var noiH=desdeH?noiEn(cod,desdeH,hoy):0, deudaH=finRows.reduce(function(s,m){return s+m.imp;},0);
   var anios=desdeH?Math.max(dias(desdeH,hoy)/365,1/12):0;
   var sinDatos=!primer;
-  return {coste:coste,precio:p.precio,gadq:gadq,mejoras:mejoras,hipIni:hipIni,pend:pend,pendHasta:pendHasta,valor:p.valor,patr:patr,propio:propio,
-    act:{desde:desde,meses:Math.round(diasA/30.4),anualizado:diasA<330,noi:noiA,deuda:deudaA,flujo:flujoA,neta:coste&&!sinDatos?noiA/coste:null,coc:propio>0&&!sinDatos?flujoA/propio:null,sinDatos:sinDatos},
+  var rodajeHasta=p.compra?new Date(Date.UTC(p.compra.getUTCFullYear()+1,p.compra.getUTCMonth(),p.compra.getUTCDate())):null;
+  var rodaje=!!(rodajeHasta&&rodajeHasta>hoy);
+  return {rodaje:rodaje,rodajeHasta:rodajeHasta,coste:coste,precio:p.precio,gadq:gadq,mejoras:mejoras,hipIni:hipIni,pend:pend,pendHasta:pendHasta,valor:p.valor,patr:patr,propio:propio,
+    act:{ing:ingA,opex:opA,desde:desde,meses:Math.round(diasA/30.4),anualizado:diasA<330,noi:noiA,deuda:deudaA,flujo:flujoA,neta:coste&&!sinDatos?noiA/coste:null,coc:propio>0&&!sinDatos?flujoA/propio:null,sinDatos:sinDatos},
     hist:{desde:desdeH,anios:anios,noi:noiH,deuda:deudaH,flujo:noiH+deudaH,neta:coste&&anios&&!sinDatos?noiH/anios/coste:null,coc:propio>0&&anios&&!sinDatos?(noiH+deudaH)/anios/propio:null}};
 }
-function pct(x){return x==null||!isFinite(x)?'—':(x*100).toFixed(1).replace('.',',')+' %';}
-function vPatrimonio(p){
-  var P=patrimonio(p), cod=p.cod, modo=VISTA.pv||'act', R=P[modo];
-  var parte=p.pct<1?function(n){return eur(n*p.pct,false,cod);}:null;
-  var h='<div class="sec"><h2>Patrimonio y rentabilidad</h2><div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px">';
-  if(!P.valor) h+='<div class="s">Falta el «Valor estimado» en la pestaña Inmuebles.</div>';
-  else h+='<div class="stats" style="border:0;padding:0"><div><span>Valor estimado</span><b>'+eur(P.valor,false,cod)+'</b></div><div><span>Hipoteca pendiente</span><b>'+(P.pend?eur(-P.pend,false,cod):'—')+'</b></div><div><span>'+(p.pct<1?'Patrimonio (tu parte)':'Patrimonio')+'</span><b class="ok">'+(parte?parte(P.patr):eur(P.patr,false,cod))+'</b></div></div>'+
-    '<div class="s" style="font-size:11px">'+esc(P.fuente||p.fuente||'')+(p.fval?' · valorado el '+dd(p.fval)+'/'+p.fval.getUTCFullYear():'')+(P.pendHasta&&P.pend?' · hipoteca según el Libro hasta el '+dd(P.pendHasta)+'/'+P.pendHasta.getUTCFullYear():'')+'</div>';
-  h+='<div class="seg" style="margin:0">'+[['act','Actual (12 meses)'],['hist','Histórica']].map(function(x){return '<button class="'+(x[0]===modo?'on':'')+'" onclick="VISTA.pv=\''+x[0]+'\';pintar()">'+x[1]+'</button>';}).join('')+'</div>';
-  var lbl=modo==='act'?'/año':(R.anios?' en '+(R.anios>=1?R.anios.toFixed(1).replace('.',',')+' años':Math.round(R.anios*12)+' meses'):'');
-  h+='<div class="stats" style="border:0;padding:0"><div><span>NOI'+esc(lbl)+'</span><b>'+eur(R.noi,false,cod)+'</b></div><div><span>Hipoteca'+esc(lbl)+'</span><b>'+(R.deuda?eur(R.deuda,false,cod):'—')+'</b></div><div><span>Flujo de caja'+esc(lbl)+'</span><b class="'+(R.flujo>=0?'ok':'bad')+'">'+eur(R.flujo,false,cod)+'</b></div></div>';
-  h+='<div class="stats" style="border:0;padding:0"><div><span>Rent. neta'+(modo==='hist'?' media':'')+'</span><b>'+pct(R.neta)+'</b></div><div><span>Sobre lo aportado</span><b>'+pct(R.coc)+'</b></div><div><span>Coste total</span><b>'+(P.coste?eur(P.coste,false,cod):'—')+'</b></div></div>';
-  var notas=[];
-  if(P.act.sinDatos) notas.push('Todavía no hay movimientos de este piso en el Libro.');
-  else if(modo==='act'&&R.anualizado) notas.push('Anualizado con '+R.meses+' meses de datos.');
-  if(modo==='hist'&&R.desde&&p.compra&&R.desde>p.compra) notas.push('El Libro tiene datos desde el '+dd(R.desde)+'/'+R.desde.getUTCFullYear()+'.');
-  if(P.coste) notas.push('Coste = compra '+eur(P.precio,false,cod)+' + gastos '+eur(P.gadq,false,cod)+(P.mejoras?' + mejoras y muebles '+eur(P.mejoras,false,cod):'')+'. Capital propio: '+eur(P.propio,false,cod)+'.');
-  else notas.push('Sin precio de compra en Inmuebles: no se puede calcular la rentabilidad.');
-  if(!P.gadq&&P.coste) notas.push('Faltan los gastos de compra.');
-  notas.push('NOI = rentas − gastos del piso (sin hipoteca ni impuestos). Flujo = NOI − cuota de la hipoteca.');
-  h+='<div class="s" style="font-size:11px">'+notas.map(esc).join(' ')+'</div></div></div>';
-  return h;
+function pct(x){return x==null||!isFinite(x)?'—':(x<0?'−':'')+Math.abs(x*100).toFixed(1).replace('.',',')+' %';}
+var OBJ_VERDE=0.06, OBJ_AMBAR=0.04; // semáforo de rentabilidad neta
+function semaforo(neta){
+  if(neta==null||!isFinite(neta)) return null;
+  if(neta>=OBJ_VERDE) return {t:'bien',c:'p-ok',icon:'ok'};
+  if(neta>=OBJ_AMBAR) return {t:'justo',c:'p-warn',icon:'warn'};
+  return {t:'bajo',c:'p-bad',icon:'bad'};
+}
+function mesAnio(d){return d?MES3[d.getUTCMonth()]+'-'+d.getUTCFullYear():'';}
+function fila(a,b,fuerte,color){return '<div class="row" style="justify-content:space-between'+(fuerte?';font-weight:600':'')+'"><span'+(fuerte?'':' class="s"')+' style="font-size:13px">'+esc(a)+'</span><span style="font-size:13px'+(color?';color:'+color:'')+'">'+b+'</span></div>';}
+function vResumen(p){
+  var P=patrimonio(p), cod=p.cod, k=p.pct, A=P.act, H=P.hist, sem=semaforo(A.neta);
+  var e=function(n){return eur(n*k,false,cod);};
+  var h='<div class="sec"><div class="card" style="padding:18px;display:flex;flex-direction:column;gap:16px">';
+  // 1. ¿Cuánto me deja?
+  if(P.rodaje||A.sinDatos){
+    h+='<div><div class="s">Te deja cada mes</div><div style="font-size:26px;font-weight:700;color:var(--mut)">En rodaje</div><div class="s">'+(A.sinDatos?'Aún no hay movimientos en el Libro.':'Lleva menos de un año: datos fiables a partir de '+esc(mesAnio(P.rodajeHasta))+'.')+'</div></div>';
+  } else {
+    var mes=A.flujo/12*k;
+    h+='<div><div class="s">'+(k<1?'Te deja cada mes (tu parte)':'Te deja cada mes')+'</div><div style="font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.1;color:'+(mes>=0?'var(--ok)':'var(--bad)')+'">'+(mes>=0?'':'−')+eur(Math.abs(mes),false,cod)+'</div><div class="s">después de '+(P.pend?'pagar la hipoteca y ':'')+'los gastos del piso</div></div>';
+  }
+  // 2. ¿Cuánto tengo?
+  if(P.valor){
+    var w=Math.max(0,Math.min(100,Math.round(P.patr/P.valor*100)));
+    h+='<div style="height:1px;background:var(--line2)"></div><div style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="s">'+(k<1?'Es tuyo (tu parte)':'Es tuyo')+'</span><b style="font-size:22px">'+e(P.patr)+'</b></div>'+
+      '<div style="height:12px;border-radius:6px;background:var(--chip);overflow:hidden"><div style="height:100%;width:'+w+'%;background:var(--ok)"></div></div>'+
+      '<div class="row s" style="justify-content:space-between;font-size:12px"><span>Vale '+e(P.valor)+'</span><span>'+(P.pend?'Hipoteca '+e(P.pend):'Sin hipoteca')+'</span></div></div>';
+  }
+  // 3. ¿Rinde bien?
+  if(!P.rodaje&&sem){
+    var col={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'}[sem.icon], bg={ok:'var(--okbg)',warn:'var(--warnbg)',bad:'#FDECEA'}[sem.icon];
+    var path={ok:'M5 12.5l4.5 4.5L19 7.5',warn:'M12 7v6M12 17h.01',bad:'M12 7v6M12 17h.01'}[sem.icon];
+    h+='<div style="height:1px;background:var(--line2)"></div><div class="row" style="gap:12px"><div style="width:44px;height:44px;border-radius:22px;background:'+bg+';display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></div>'+
+      '<div class="sp"><div style="font-size:15px;font-weight:600">'+({bien:'Rinde bien',justo:'Rinde justo',bajo:'Rinde poco'})[sem.t]+' · '+pct(A.neta)+' al año</div><div class="s" style="font-size:12px">Tu objetivo: '+pct(OBJ_VERDE).replace(',0','')+' o más</div></div></div>';
+  }
+  // Desde la compra
+  if(H.desde&&!A.sinDatos){
+    var dsd=p.compra&&H.desde>p.compra?'Desde '+mesAnio(H.desde)+' (primeros datos del Libro)':'Desde la compra ('+mesAnio(H.desde)+')';
+    h+='<div style="background:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px">'+esc(dsd)+' te ha dejado <b style="color:'+(H.flujo>=0?'var(--ok)':'var(--bad)')+'">'+e(H.flujo)+'</b>'+(P.rodaje?'<div class="s" style="font-size:12px;margin-top:2px">Incluye los gastos de la puesta en marcha.</div>':'')+'</div>';
+  }
+  // Detalle plegado
+  var open=!!VISTA.calc;
+  h+='<button class="btn" onclick="VISTA.calc=!VISTA.calc;pintar()">'+(open?'Ocultar el cálculo':'Ver cómo se calcula')+'</button>';
+  if(open&&A.sinDatos){
+    h+='<div class="s" style="font-size:13px">Todavía no hay movimientos de este piso en el Libro. Vale '+e(P.valor)+(P.pend?', hipoteca '+e(P.pend):'')+(P.coste?', te costó '+e(P.coste):'')+'.</div>';
+  } else if(open){
+    h+='<div style="display:flex;flex-direction:column;gap:8px">'+
+      fila('Rentas al año',e(A.ing))+fila('Gastos del piso',e(A.opex))+fila('Lo que genera el piso',e(A.noi),true)+
+      (A.deuda?fila('Hipoteca (intereses + capital)',e(A.deuda)):'')+fila('Te queda al año',e(A.flujo),true,A.flujo>=0?'var(--ok)':'var(--bad)')+
+      '<div style="height:1px;background:var(--line2);margin:4px 0"></div>'+
+      (P.coste?fila('Te costó (compra, gastos y reforma)',e(P.coste))+fila('Pusiste tú (sin la hipoteca)',e(P.propio))+fila('Rinde sobre lo que pusiste',pct(A.coc)):fila('Te costó','sin precio de compra'))+
+      '<div class="s" style="font-size:11px;line-height:1.4">'+esc((A.anualizado?'Anualizado con '+A.meses+' meses de datos. ':'Últimos 12 meses. ')+'Sin impuestos. Valor: '+(p.fuente||'estimación')+(p.fval?' ('+mesAnio(p.fval)+')':'')+'.'+(P.pendHasta&&P.pend?' Hipoteca según el banco hasta '+mesAnio(P.pendHasta)+'.':'')+(P.coste&&!P.gadq?' Faltan los gastos de compra.':''))+'</div></div>';
+  }
+  return h+'</div></div>';
 }
 
 /* ---------- avisos de inquilinos (formulario RE Avisos) ---------- */
@@ -422,14 +458,6 @@ function estadoPiso(cod){
 function vPisos(){
   var ini=new Date(Date.UTC(M.Y,0,1));
   var h='<div class="top"><h1>Mis pisos</h1></div><div class="sec" style="padding-top:4px;gap:10px">';
-  var mios=M.inm.filter(function(p){return p.mio&&p.valor&&monedaDe(p.cod)==='EUR';}), otros=M.inm.filter(function(p){return !p.mio&&p.valor;});
-  if(mios.length){
-    var tot=0,cos=0; mios.forEach(function(p){var P=patrimonio(p);tot+=P.patr*p.pct;cos+=P.pend*p.pct;});
-    var val=mios.reduce(function(s,p){return s+p.valor*p.pct;},0);
-    h+='<div class="card" style="padding:14px"><div class="s">Mi patrimonio inmobiliario</div><div style="font-size:26px;font-weight:650;color:var(--ok)">'+eur(tot)+'</div>'+
-      '<div class="s">Valor '+eur(val)+' − hipotecas '+eur(cos)+' · '+mios.map(function(p){return esc(p.cod)+(p.pct<1?' ('+Math.round(p.pct*100)+' %)':'');}).join(', ')+'</div>'+
-      (otros.length?'<div class="s" style="margin-top:6px">Aparte: '+otros.map(function(p){return esc(p.cod)+' '+eur(patrimonio(p).patr,false,p.cod);}).join(' · ')+'</div>':'')+'</div>';
-  }
   M.inm.forEach(function(p){
     var cs=M.cobros.filter(function(c){return c.piso===p.cod;});
     var renta=cs.reduce(function(s,c){return s+c.renta;},0);
@@ -439,34 +467,21 @@ function vPisos(){
     var pend=cs.some(function(c){return c.estado==='pendiente';});
     var sinSeg=cs.filter(function(c){return !c.seguro;}).length;
     if(sinSeg) sub+=' · <span class="bad">'+sinSeg+' sin seguro</span>';
-    h+='<button class="card piso" style="'+(pend?'border-color:var(--warnln)':'')+'" onclick="ficha(\''+p.cod+'\')"><div class="row" style="align-items:flex-start"><div class="sp"><div class="code">'+esc(p.cod)+(p.pct<1?' · '+Math.round(p.pct*100)+' %':'')+'</div><div style="font-size:16px;font-weight:600">'+esc(corto(p.nombre))+'</div><div class="s">'+sub+'</div></div>'+estadoPiso(p.cod)+'</div>'+
-      '<div class="stats"><div><span>Renta/mes</span><b>'+(renta?eur(renta,false,p.cod):'—')+'</b></div><div><span>'+(p.pct<1?'Tu parte, ':'Resultado ')+M.Y+'</span><b>'+(r.ing||r.gas?eur(r.neto*p.pct,false,p.cod):'—')+'</b></div><div><span>Incidencias</span><b class="'+(n>2?'bad':'')+'">'+n+'</b></div></div></button>';
+    var P=patrimonio(p), sem=semaforo(P.act.neta), der;
+    if(P.rodaje||P.act.sinDatos) der='<div style="text-align:right"><div style="font-size:14px;font-weight:600;color:var(--mut)">En rodaje</div><div class="s" style="font-size:12px">'+(P.act.sinDatos?'sin datos aún':'fiable en '+esc(mesAnio(P.rodajeHasta)))+'</div></div>';
+    else {var mes=P.act.flujo/12*p.pct;
+      der='<div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b style="font-size:18px;color:'+(mes>=0?'var(--ok)':'var(--bad)')+'">'+(mes>=0?'+':'−')+eur(Math.abs(mes),false,p.cod)+'/mes</b>'+(sem?'<span class="pill '+sem.c+'">● '+pct(P.act.neta)+' · '+sem.t+'</span>':'')+'</div>';}
+    h+='<button class="card piso" style="'+(pend?'border-color:var(--warnln)':'')+'" onclick="ficha(\''+p.cod+'\')"><div class="row" style="align-items:center;gap:12px"><div class="sp"><div class="code">'+esc(p.cod)+(p.pct<1?' · tu parte, '+Math.round(p.pct*100)+' %':'')+'</div><div style="font-size:16px;font-weight:600">'+esc(corto(p.nombre))+'</div><div class="s">'+sub+'</div>'+(n?'<div class="s'+(n>2?' bad':'')+'">'+n+' incidencia'+(n>1?'s':'')+' abierta'+(n>1?'s':'')+'</div>':'')+'</div>'+der+'</div></button>';
   });
   return h+'</div>'+pie()+'<button class="fab" onclick="nueva()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Incidencia</button>';
 }
 
 function vFicha(cod,per){
   var p=M.inm.filter(function(x){return x.cod===cod;})[0]; if(!p) return vPisos();
-  per=per||'mes';
-  var hoy=M.hoy, desde, etiqueta;
-  if(per==='mes'){desde=new Date(Date.UTC(M.Y,M.Mo,1));etiqueta=MESES[M.Mo];}
-  else if(per==='año'){desde=new Date(Date.UTC(M.Y,0,1));etiqueta=String(M.Y);}
-  else {desde=p.compra;etiqueta=p.compra?'desde '+dd(p.compra)+'/'+p.compra.getUTCFullYear():'todo el histórico';}
-  var r=cuenta(cod,desde,null);
-  // 6 meses
-  var meses=[],mx=1;
-  for(var k=5;k>=0;k--){var a=new Date(Date.UTC(M.Y,M.Mo-k,1)),b=new Date(Date.UTC(M.Y,M.Mo-k+1,0));var c=cuenta(cod,a,b);meses.push({l:MES3[a.getUTCMonth()],i:c.ing,g:-c.gas});mx=Math.max(mx,c.ing,-c.gas);}
+  var hoy=M.hoy;
   var cs=M.cobros.filter(function(c){return c.piso===cod;});
-  var renta=cs.reduce(function(s,c){return s+c.renta;},0);
-  var h='<div class="top" style="padding-top:16px"><div class="row"><button class="back" onclick="nav(\'pisos\')" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17201B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="sp"><div class="code">'+esc(cod)+(p.pct<1?' · '+Math.round(p.pct*100)+' %':'')+'</div><div style="font-size:18px;font-weight:600">'+esc(p.nombre)+'</div></div></div></div>';
-  h+='<div class="seg">'+['mes','año','compra'].map(function(x){return '<button class="'+(x===per?'on':'')+'" onclick="ficha(\''+cod+'\',\''+x+'\')">'+({mes:'Mes','año':'Año',compra:'Desde compra'})[x]+'</button>';}).join('')+'</div>';
-  h+='<div class="sec"><div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px"><div class="stats" style="border:0;padding:0"><div><span>Ingresos</span><b>'+eur(r.ing,false,cod)+'</b></div><div><span>Gastos</span><b>'+eur(-r.gas,false,cod)+'</b></div><div><span>Resultado</span><b class="'+(r.neto>=0?'ok':'bad')+'">'+eur(r.neto,false,cod)+'</b></div></div>'+
-    (p.pct<1?'<div class="s">Tu parte ('+Math.round(p.pct*100)+' %): <b>'+eur(r.neto*p.pct,false,cod)+'</b></div>':'')+
-    '<div class="bars">'+meses.map(function(m){return '<div><i style="height:'+Math.round(m.i/mx*100)+'%;background:#0E6B58"></i><i style="height:'+Math.round(m.g/mx*100)+'%;background:#E8A26F"></i></div>';}).join('')+'</div>'+
-    '<div class="lbls">'+meses.map(function(m){return '<span>'+m.l+'</span>';}).join('')+'</div>'+
-    '<div class="row s"><span class="sp">'+(renta&&p.precio?'Rentabilidad bruta s/ compra: '+(renta*12/p.precio*100).toFixed(1).replace('.',',')+' %':'')+'</span><span>'+esc(etiqueta)+'</span></div>'+
-    '<div class="s" style="font-size:11px">Resultado = ingresos − gastos e intereses. No incluye compra, mejoras, capital de la hipoteca ni fianzas.</div></div></div>';
-  h+=vPatrimonio(p);
+  var h='<div class="top" style="padding-top:16px"><div class="row"><button class="back" onclick="nav(\'pisos\')" aria-label="Volver"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17201B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="sp"><div class="code">'+esc(cod)+(p.pct<1?' · tu parte, '+Math.round(p.pct*100)+' %':'')+'</div><div style="font-size:18px;font-weight:600">'+esc(p.nombre)+'</div></div></div></div>';
+  h+=vResumen(p);
   // Inquilinos
   h+='<div class="sec"><h2>'+(cs.length>1?'Inquilinos':'Inquilino/a y contrato')+'</h2><div class="card list">';
   if(!cs.length) h+='<div class="empty">Sin inquilinos vigentes en el Libro.</div>';
