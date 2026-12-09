@@ -178,6 +178,8 @@ function corto(nombre){var p=String(nombre).split('–');return (p[1]||p[0]).tri
 
 /* ---------- modelo: todo sale del Libro ---------- */
 var AVISO_EST='Aviso inquilino';                         // avisos que llegan del formulario «RE Avisos»
+// Solo se exige seguro de impago en alquiler de vivienda (LAU). Habitaciones y temporada no lo llevan (decisión de Gestas, 09/12).
+function pideSeguro(i){var t=String(i['Tipo de contrato']||'');return !/habitaci|temporada/i.test(t);}
 var RX_SEGURO=/seguro|seag|p[óo]liza|garant[íi]a indefinida/i; // garantías que cuentan como seguro de impago
 function modelo(R){
   var hoy=fecha(R.hoy), Y=hoy.getUTCFullYear(), Mo=hoy.getUTCMonth();
@@ -207,7 +209,7 @@ function modelo(R){
     var estado=(r||mv)?'cobrado':(isNaN(dia)?'sin-dia':(hoy.getUTCDate()>dia?'pendiente':'por-llegar'));
     var incid=abiertas.filter(function(x){return x.Piso===piso&&x.Tipo==='Impago'&&(!hab||x['Habitación / zona']===hab);})[0];
     var sale=fecha(i['Salida real']);
-    return {piso:piso,hab:hab,nombre:i['Inquilino/a'],renta:num(i['Renta €/mes']),fin:i['Fin de contrato / prórroga'],estado:estado,dia:dia,incid:incid,sale:sale,recibo:r,fianza:num(i['Fianza €']),seguro:RX_SEGURO.test(i['Garantías (aval / seguro de impago)']||'')};
+    return {piso:piso,hab:hab,nombre:i['Inquilino/a'],renta:num(i['Renta €/mes']),fin:i['Fin de contrato / prórroga'],estado:estado,dia:dia,incid:incid,sale:sale,recibo:r,fianza:num(i['Fianza €']),seguro:RX_SEGURO.test(i['Garantías (aval / seguro de impago)']||'')||!pideSeguro(i)};
   });
   return {hoy:hoy,Y:Y,Mo:Mo,mesTxt:mesTxt,inm:inm,inq:inq,ven:ven,inc:inc,abiertas:abiertas,avisos:avisos,rec:rec,mov:mov,cobros:cobros};
 }
