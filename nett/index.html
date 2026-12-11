@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nett</title><meta name="theme-color" content="#f2f4f7"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Nett"><meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0}body{font:15px/1.45 -apple-system,Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+body.A{--bg:#f2f4f7;--card:#fff;--ink:#14202e;--mute:#5a6673;--line:#e3e8ee;--acc:#0b4f8a;--good:#1d7a46;--bad:#c2541f;--b2:#4f8fd6;--onacc:#fff}
+body.B{--bg:#0f1319;--card:#1b212b;--ink:#f2f4f7;--mute:#a3acba;--line:#2c3442;--acc:#5ee0a8;--good:#5ee0a8;--bad:#ff8a6b;--b2:#7aa7e6;--onacc:#0f1319}
+body.C{--bg:#f7f3ec;--card:#fff;--ink:#231f1a;--mute:#6b6359;--line:#ece6dc;--acc:#3557a8;--good:#2f7d5b;--bad:#c2541f;--b2:#d39b3a;--onacc:#fff}
+.app{max-width:520px;margin:0 auto;min-height:100vh;padding:calc(10px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}h1{font-size:22px;margin:0}
+select{font:500 13px inherit;padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:62%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.lbl{font-size:13px;color:var(--mute)}.big{font-size:34px;font-weight:700;letter-spacing:-.5px;line-height:1.15}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.g2 .card{margin:0}
+.k b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+h2{font-size:16px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.row:first-of-type{border-top:0}
+button.row{width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bar{grid-column:1/-1;height:7px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;white-space:nowrap}
+.t-bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.t-good{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}.t-ok{background:var(--line);color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex;max-width:520px;width:100%}nav button{flex:1;background:none;border:0;color:var(--mute);font:600 11px inherit;padding:10px 0 12px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav button.on{color:var(--acc)}nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 0 6px}.leg{display:flex;gap:14px;font-size:12px;color:var(--mute)}.leg s{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;text-decoration:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-bottom:10px}.seg button{flex:1;border:0;background:transparent;color:var(--ink);padding:7px 0;font:600 12px inherit;cursor:pointer}.seg button.on{background:var(--acc);color:var(--onacc)}
+svg text{fill:var(--mute);font-size:10px}.note{font-size:12px;color:var(--mute);margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 3px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}
+.back{background:none;border:0;color:var(--acc);font:600 14px inherit;padding:0 0 8px;cursor:pointer}
+[hidden]{display:none!important}
+
+.lock{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:var(--bg);z-index:20;text-align:center}
+.lock h1{font-size:26px;margin:0}.lock p{margin:0;color:var(--mute);font-size:14px;max-width:300px}
+.dots{display:flex;gap:14px;margin:8px 0}.dots i{width:13px;height:13px;border-radius:50%;border:2px solid var(--acc)}.dots i.on{background:var(--acc)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}.pad button{height:72px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 26px inherit;cursor:pointer}
+.pad .x{border:0;background:none;font-size:14px;color:var(--acc)}
+.btn{font:600 16px inherit;padding:13px 18px;border-radius:12px;border:0;background:var(--acc);color:var(--onacc);cursor:pointer;min-width:240px;min-height:44px}.btn.sec{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.lock textarea{width:100%;max-width:320px;height:96px;font:11px ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px}
+.lerr{color:var(--bad);font-size:13px;min-height:18px}
+</style></head><body class="A"><div class="lock" id="lock"></div><div id="appwrap" hidden><div class="app">
+<header><div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0b4f8a"/><polyline points="17,45 17,21 34,39 47,25" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="25" r="4.6" fill="#5ee0a8"/></svg><h1 id="ttl">Resumen</h1></div><select id="per" aria-label="Periodo"></select></header>
+<div id="v-home"></div><div id="v-ing" hidden></div><div id="v-gas" hidden></div><div id="v-aho" hidden></div><div id="v-est" hidden></div>
+</div>
+<nav><div id="tabs">
+<button data-v="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Resumen</button>
+<button data-v="ing"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Ingresos</button>
+<button data-v="gas"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>Gastos</button>
+<button data-v="aho"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5h8v2M3 12h18"/></svg>Ahorro</button>
+<button data-v="est"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Estadística</button>
+</div></nav>
+</div>
+<script type="text/plain" id="appjs">
+const D=window.__D,M=D.meses;
+const BUD={"Casa (cuenta común)":900,"Compras, regalos y otros":300,"Viajes":250,"Súper y comer fuera":180,"Préstamos":174,"Deporte y cuidado":120,"Baile":150,"Ocio":15,"Impuestos y seguros":57,"Motorsport":250,"Coche y transporte":80};
+const FIX=new Set(["Préstamos","Impuestos y seguros"]),NM={TGN:"Reus",ALI:"Novelda",LI:"La Isleta (50 %)",AST:"Corvera"};
+const eur=n=>{const r=Math.round(n);return(r<0?"−":"")+String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,".")+" €"};
+const mes=m=>new Date(m+"-15").toLocaleDateString("es-ES",{month:"long",year:"numeric"});
+let S={v:"home",cat:null,theme:"A"};
+per.innerHTML=`<option value="m2026">2026 · media al mes</option><option value="y2026">2026 · acumulado</option><option value="m2025">2025 · media al mes</option><option value="y2025">2025 · acumulado</option>`+M.slice().reverse().map(o=>`<option value="${o.m}">${mes(o.m)}${o.m=="2026-11"?" (provisional)":""}</option>`).join("");
+function pick(v){if(v[0]=="m"||v[0]=="y"){const y=v.slice(1);return{S:M.filter(o=>o.m.startsWith(y)&&o.m<"2026-11"),div:v[0]=="m",y}}return{S:M.filter(o=>o.m==v),div:false,y:v.slice(0,4)}}
+function agg(){const{S:L,div,y}=pick(per.value),n=div?L.length:1,c={},p={rentas:0,gastos:0,intereses:0,capital:0,arranque:0};let s=0,irpf=0;
+L.forEach(o=>{s+=o.sueldo;irpf+=o.irpf;for(const k in o.g)c[k]=(c[k]||0)+o.g[k];for(const k in p)p[k]+=o.p[k]||0});
+for(const k in c)c[k]/=n;for(const k in p)p[k]/=n;const g=Object.values(c).reduce((a,b)=>a+b,0),pn=p.rentas+p.gastos+p.intereses-irpf/n;
+return{y,div,n:L.length,s:s/n,irpf:irpf/n,c,p,g,pn,gan:s/n+pn,ah:s/n+pn-g}}
+const unit=()=>per.value[0]=="m"?"/mes":"";
+function tagFor(k,x,a){if(FIX.has(k))return'<span class="tag t-ok">Fijo</span>';const b=BUD[k]*(a.div||per.value.length==7?1:a.n),r=x/b;return r>1.15?'<span class="tag t-bad">Reducir</span>':r<.85?'<span class="tag t-good">Margen</span>':'<span class="tag t-ok">En línea</span>'}
+function bars(vals,labels,col,H=140){const top=Math.max(...vals,1),bot=Math.min(0,...vals),w=340/vals.length,y=t=>8+(top-t)/(top-bot)*(H-28);
+let s=`<svg viewBox="0 0 350 ${H}" width="100%" role="img" aria-label="Gráfico mensual"><line x1="0" x2="350" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>`;
+vals.forEach((v,i)=>{const x=5+i*w;s+=`<rect x="${x+3}" y="${Math.min(y(v),y(0))}" width="${w-6}" height="${Math.abs(y(v)-y(0))}" rx="2" fill="${v<0?"var(--bad)":col}"><title>${labels[i]}: ${eur(v)}</title></rect><text x="${x+w/2}" y="${H-4}" text-anchor="middle">${labels[i].slice(5)}</text>`});return s+"</svg>"}
+const last12=()=>M.slice(-12);
+const V={
+home(a){return `<div class="card"><div class="lbl">${per.value.length==7?"Ganaste en "+mes(per.value):per.value[0]=="m"?"Ganas de media al mes":"Ganado en "+a.y}</div><div class="big">${eur(a.gan)}</div>
+<div class="split"><i style="width:${a.s/Math.max(1,a.gan)*100}%;background:var(--acc)"></i><i style="width:${Math.max(0,a.pn)/Math.max(1,a.gan)*100}%;background:var(--b2)"></i></div>
+<div class="leg"><span><s style="background:var(--acc)"></s>Sueldo ${eur(a.s)}</span><span><s style="background:var(--b2)"></s>Pisos ${eur(a.pn)}</span></div></div>
+<div class="g2"><div class="card k"><div class="lbl">Gastas</div><b>${eur(a.g)}</b></div><div class="card k"><div class="lbl">Ahorras</div><b style="color:${a.ah>=0?"var(--good)":"var(--bad)"}">${eur(a.ah)}</b><div class="lbl">${a.gan>0?Math.round(a.ah/a.gan*100):0} % de lo que ganas</div></div></div>
+<div class="card" style="margin-top:10px"><h2>Dónde mirar</h2>${Object.keys(BUD).map(k=>[k,a.c[k]||0]).filter(([k,x])=>!FIX.has(k)).map(([k,x])=>[k,x,x-BUD[k]*(per.value[0]=="y"?a.n:1)]).sort((p,q)=>q[2]-p[2]).slice(0,3).map(([k,x,e])=>`<div class="row"><span>${k}${tagFor(k,x,a)}</span><b>${e>0?"+":""}${eur(e)}</b></div>`).join("")}<p class="note">Diferencia con el presupuesto 2027</p></div>
+<div class="card"><h2>Huchas</h2>${HU.slice(0,2).map(hu).join("")}</div>`},
+ing(a){const W=[["Rentas cobradas",a.p.rentas],["Gastos de los pisos",a.p.gastos],["Intereses hipoteca",a.p.intereses],["IRPF estimado",-a.irpf],["Te dejan los pisos",a.pn]],mx=Math.max(1,...W.map(w=>Math.abs(w[1])));
+const q=y=>Object.keys(NM).filter(k=>D.pisos[k+"|"+y]).map(k=>{const z=D.pisos[k+"|"+y],h=(z.intereses||0)+(z.capital||0),n=(z.rentas||0)+(z.gastos||0)+h;return`<tr><td>${NM[k]}</td><td>${eur(z.rentas||0)}</td><td>${eur(z.gastos||0)}</td><td>${eur(h)}</td><td style="font-weight:600;color:${n>=0?"var(--good)":"var(--bad)"}">${eur(n)}</td></tr>`}).join("");
+return `<div class="g2"><div class="card k"><div class="lbl">Sueldo neto${unit()}</div><b>${eur(a.s)}</b></div><div class="card k"><div class="lbl">Pisos en marcha${unit()}</div><b>${eur(a.pn)}</b></div></div>
+<div class="card" style="margin-top:10px"><h2>Pisos: de la renta al bolsillo</h2>${W.map(([n,x],i)=>`<div class="row"><span>${n}</span><b style="${i==4?"color:var(--acc)":""}">${eur(x)}</b><div class="bar"><i style="width:${Math.abs(x)/mx*100}%;background:${x<0?"var(--bad)":i==4?"var(--acc)":"var(--good)"}"></i></div></div>`).join("")}
+<p class="note">Aparte: ${eur(-a.p.capital)} de capital de hipoteca (ahorro) y ${eur(-a.p.arranque)} de puesta en marcha (inversión).</p></div>
+<div class="card"><h2>Cada piso · ${a.y}</h2><table><tr><th>Piso</th><th>Rentas</th><th>Gastos</th><th>Hipoteca</th><th>Neto</th></tr>${q(a.y)}</table><p class="note">Acumulado del año, antes de IRPF. Familia (LC, Londres) excluida.</p></div>
+<div class="card"><h2>Sueldo, últimos 12 meses</h2>${bars(last12().map(o=>o.sueldo),last12().map(o=>o.m),"var(--acc)")}<p class="note">16 pagas: picos en marzo, junio, septiembre y diciembre; campañas de pruebas en otros meses.</p></div>`},
+gas(a){if(S.cat){const k=S.cat,L=last12();return `<button class="back" data-back>‹ Todas las categorías</button><div class="card"><div class="lbl">${k}${unit()}</div><div class="big">${eur(a.c[k]||0)}</div><div class="lbl">Presupuesto 2027: ${eur(BUD[k])}/mes</div></div><div class="card"><h2>Últimos 12 meses</h2>${bars(L.map(o=>o.g[k]||0),L.map(o=>o.m),"var(--b2)")}</div>`}
+const L=Object.keys(BUD).map(k=>[k,a.c[k]||0]).sort((p,q)=>q[1]-p[1]),mul=per.value[0]=="y"?a.n:1;
+return `<div class="card"><div class="lbl">Gastos de tu vida${unit()}</div><div class="big">${eur(a.g)}</div><div class="lbl">Presupuesto 2027: ${eur(Object.values(BUD).reduce((x,y)=>x+y,0)*mul)}</div></div>
+<div class="card"><h2>Por categoría</h2>${L.map(([k,x])=>`<button class="row" data-cat="${k}"><span>${k}${tagFor(k,x,a)}</span><span><b>${eur(x)}</b> <span class="lbl">/ ${eur(BUD[k]*mul)} ›</span></span><div class="bar"><i style="width:${Math.min(100,x/(BUD[k]*mul)*100)}%;background:${x>BUD[k]*mul*1.15&&!FIX.has(k)?"var(--bad)":"var(--good)"}"></i></div></button>`).join("")}<p class="note">Toca una categoría para ver su evolución. No incluye hipotecas, inversión ni traspasos.</p></div>`},
+aho(a){return `<div class="card"><div class="lbl">Ahorro total${unit()}</div><div class="big" style="color:${a.ah>=0?"var(--good)":"var(--bad)"}">${eur(a.ah)}</div>
+<div class="row"><span>Capital de hipotecas (patrimonio)</span><b>${eur(-a.p.capital)}</b></div><div class="row"><span>Puesta en marcha de pisos (inversión)</span><b>${eur(-a.p.arranque)}</b></div><div class="row"><span>Líquido (fondo y cuentas)</span><b>${eur(a.ah+a.p.capital+a.p.arranque)}</b></div></div>
+<div class="card"><h2>Huchas</h2>${HU.map(hu).join("")}</div>
+<div class="card"><h2>Patrimonio</h2><div class="row"><span>Pisos a coste (tu parte)</span><b>309.935 €</b></div><div class="row"><span>Deudas</span><b>−205.887 €</b></div><div class="row"><span>Liquidez</span><b>6.211 €</b></div><div class="row"><span>Fondo indexado</span><b>pendiente</b></div><div class="row"><span><b>Patrimonio neto</b></span><b>≈110.000 €</b></div><p class="note">A 31/10/2026. Falta el valor de las carteras de MyInvestor.</p></div>`},
+est(a){const L=last12(),gs=L.map(o=>Object.values(o.g).reduce((x,y)=>x+y,0)),pn=o=>(o.p.rentas||0)+(o.p.gastos||0)+(o.p.intereses||0)-o.irpf,gn=L.map(o=>o.sueldo+pn(o)),ah=gn.map((v,i)=>v-gs[i]);
+const T=y=>{const X=M.filter(o=>o.m.startsWith(y)&&o.m<"2026-11"),s=X.reduce((t,o)=>t+o.sueldo,0),p=X.reduce((t,o)=>t+pn(o),0),g=X.reduce((t,o)=>t+Object.values(o.g).reduce((x,y)=>x+y,0),0);return[X.length,s,p,g,s+p-g]};const t5=T("2025"),t6=T("2026");
+return `<div class="card"><h2>Ahorro por mes</h2>${bars(ah,L.map(o=>o.m),"var(--good)")}<p class="note">Media 12 meses: ${eur(ah.reduce((x,y)=>x+y,0)/12)}. Mejor mes: ${eur(Math.max(...ah))}. Peor: ${eur(Math.min(...ah))}.</p></div>
+<div class="card"><h2>Lo que ganas por mes</h2>${bars(gn,L.map(o=>o.m),"var(--acc)")}</div>
+<div class="card"><h2>2025 frente a 2026</h2><table><tr><th></th><th>2025 (12 m)</th><th>2026 (10 m)</th></tr>${[["Sueldo",1],["Pisos",2],["Gastos",3],["Ahorro",4]].map(([n,i])=>`<tr><td>${n}</td><td>${eur(t5[i]/t5[0])}/mes</td><td>${eur(t6[i]/t6[0])}/mes</td></tr>`).join("")}</table></div>
+<div class="card"><h2>Tema</h2><div class="seg" id="thm">${["A","B","C"].map(t=>`<button data-t="${t}" class="${S.theme==t?"on":""}">${{A:"Banco",B:"Oscuro",C:"Cálido"}[t]}</button>`).join("")}</div></div>`}};
+const HU=[["Colchón de emergencia",1500,14600,"Trade Republic · marzo 2027"],["Reserva de los pisos",0,4000,"1.000 € por piso"],["Quinto piso (gastos de compra)",0,14000,"final de 2027"],["Bolsa motor 2027",0,3000,"250 €/mes"]];
+function hu([n,x,t,w]){return `<div class="row"><span>${n}<br><span class="lbl">${w}</span></span><b>${eur(x)} / ${eur(t)}</b><div class="bar"><i style="width:${Math.max(2,x/t*100)}%;background:var(--acc)"></i></div></div>`}
+const TT={home:"Resumen",ing:"Ingresos",gas:"Gastos",aho:"Ahorro",est:"Estadística"};
+function render(){const a=agg();for(const k in V){const el=document.getElementById("v-"+k);el.hidden=k!=S.v;if(k==S.v)el.innerHTML=V[k](a)}ttl.textContent=TT[S.v]}
+tabs.onclick=e=>{const b=e.target.closest("button");if(!b)return;S.v=b.dataset.v;S.cat=null;tabs.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x==b));render();scrollTo(0,0)};
+document.addEventListener("click",e=>{const c=e.target.closest("[data-cat]"),bk=e.target.closest("[data-back]"),t=e.target.closest("[data-t]");if(c){S.cat=c.dataset.cat;render();scrollTo(0,0)}if(bk){S.cat=null;render()}if(t){S.theme=t.dataset.t;document.body.className=t.dataset.t;render()}});
+per.onchange=render;render();
+</script><script>
+var $=function(i){return document.getElementById(i)};
+function lsGet(k){try{var v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(_){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}}
+var b64=function(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})},tob=function(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)))};
+function idb(){return new Promise(function(ok,ko){var r=indexedDB.open("nett",1);r.onupgradeneeded=function(){r.result.createObjectStore("k")};r.onsuccess=function(){ok(r.result)};r.onerror=ko})}
+function idbPut(k,v){return idb().then(function(db){return new Promise(function(ok,ko){var t=db.transaction("k","readwrite");t.objectStore("k").put(v,k);t.oncomplete=ok;t.onerror=ko})})}
+function idbGet(k){return idb().then(function(db){return new Promise(function(ok,ko){var r=db.transaction("k").objectStore("k").get(k);r.onsuccess=function(){ok(r.result)};r.onerror=ko})})}
+async function pinKey(pin,salt){var k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:600000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+var BLOB=null,MODE="",P="",P1="",MSG="";
+function draw(){var h='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0b4f8a"/><polyline points="17,45 17,21 34,39 47,25" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="25" r="4.6" fill="#5ee0a8"/></svg>';
+ if(MODE=="crear"||MODE=="repetir"||MODE=="pin"){h+='<h1>'+{crear:"Elige tu PIN",repetir:"Repite el PIN",pin:"Nett"}[MODE]+'</h1><p>'+(MODE=="crear"?"4 cifras. Solo lo sabrás tú.":MODE=="pin"?"Introduce tu PIN":"")+'</p><div class="dots">'+[0,1,2,3].map(function(i){return '<i class="'+(i<P.length?"on":"")+'"></i>'}).join("")+'</div><div class="lerr" role="alert">'+MSG+'</div><div class="pad">'+[1,2,3,4,5,6,7,8,9].map(function(n){return '<button data-k="'+n+'">'+n+'</button>'}).join("")+(MODE=="pin"&&lsGet("nett_fid")?'<button class="x" data-k="fid">Face ID</button>':'<span></span>')+'<button data-k="0">0</button><button class="x" data-k="del" aria-label="Borrar">⌫</button></div>'}
+ else if(MODE=="codigo"){var d=lsGet("nett_dev");h+='<h1>Autoriza este iPhone</h1><p>Copia este código y pégaselo a Claude. No contiene tu PIN ni tus datos.</p><textarea readonly aria-label="Código del dispositivo">'+d.pub+'</textarea><button class="btn" id="cp">Copiar código</button><button class="btn sec" id="re">Ya está, comprobar</button><div class="lerr">'+MSG+'</div>'}
+ else if(MODE=="fidq"){h+='<h1>¿Activar Face ID?</h1><p>Podrás abrir Nett con la cara. El PIN queda como alternativa.</p><button class="btn" id="fon">Activar Face ID</button><button class="btn sec" id="foff">Ahora no</button><div class="lerr">'+MSG+'</div>'}
+ else if(MODE=="fid"){h+='<h1>Nett</h1><button class="btn" id="fgo">Desbloquear con Face ID</button><button class="btn sec" id="fpin">Usar el PIN</button><div class="lerr">'+MSG+'</div>'}
+ $("lock").innerHTML=h;
+ var e;if(e=$("cp"))e.onclick=function(){navigator.clipboard.writeText(lsGet("nett_dev").pub).then(function(){e.textContent="Copiado"}).catch(function(){})};
+ if(e=$("re"))e.onclick=function(){location.reload()};if(e=$("fon"))e.onclick=fidOn;if(e=$("foff"))e.onclick=function(){lsSet("nett_nofid",1);show()};if(e=$("fgo"))e.onclick=fidGo;if(e=$("fpin"))e.onclick=function(){go("pin")}}
+function go(m,msg){MODE=m;MSG=msg||"";P="";draw()}
+$("lock").onclick=function(ev){var b=ev.target.closest("[data-k]");if(!b)return;var k=b.dataset.k;if(k=="del"){P=P.slice(0,-1);return draw()}if(k=="fid")return fidGo();if(P.length>=4)return;P+=k;draw();if(P.length==4)setTimeout(pinDone,120)};
+async function pinDone(){var p=P;
+ if(MODE=="crear"){P1=p;return go("repetir")}
+ if(MODE=="repetir"){if(p!=P1)return go("crear","Los PIN no coinciden");go("repetir","Creando la llave del dispositivo…");
+  var kp=await crypto.subtle.generateKey({name:"RSA-OAEP",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["encrypt","decrypt"]);
+  var pk=await crypto.subtle.exportKey("pkcs8",kp.privateKey),spki=await crypto.subtle.exportKey("spki",kp.publicKey),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  var ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},await pinKey(p,salt),pk),id=tob(await crypto.subtle.digest("SHA-256",spki)).slice(0,12);
+  lsSet("nett_dev",{s:tob(salt),i:tob(iv),c:tob(ct),pub:"NETT1."+id+"."+tob(spki),id:id});
+  await idbPut("priv",await crypto.subtle.importKey("pkcs8",pk,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]));
+  return BLOB&&BLOB.r.some(function(r){return r.id==id})?go("pin"):go("codigo")}
+ if(MODE=="pin"){var it=lsGet("nett_it")||{n:0,t:0};if(Date.now()<it.t)return go("pin","Demasiados intentos. Espera "+Math.ceil((it.t-Date.now())/1000)+" s");
+  var d=lsGet("nett_dev"),pkr;try{pkr=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(d.i)},await pinKey(p,b64(d.s)),b64(d.c))}catch(_){it.n++;if(it.n>=5){it.t=Date.now()+60000;it.n=0}lsSet("nett_it",it);return go("pin","PIN incorrecto")}
+  lsSet("nett_it",{n:0,t:0});var priv=await crypto.subtle.importKey("pkcs8",pkr,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]);
+  if(!lsGet("nett_fid")&&!lsGet("nett_nofid")&&window.PublicKeyCredential){var av=await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function(){return false});if(av){window.__priv=priv;lsSet("nett_nofid_pending",1);return go("fidq")}}
+  return openData(priv)}}
+function rnd(n){return crypto.getRandomValues(new Uint8Array(n))}
+function fidOn(){navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:"Nett"},user:{id:rnd(16),name:"Nett",displayName:"Nett"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}})
+ .then(function(c){lsSet("nett_fid",{id:tob(c.rawId)});show()}).catch(function(e){MSG="No se pudo activar ("+(e&&e.name||"error")+")";draw()})}
+function show(){openData(window.__priv)}
+function fidGo(){var f=lsGet("nett_fid");if(!f)return go("pin");navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:"public-key",id:b64(f.id),transports:["internal"]}],userVerification:"required",timeout:60000}})
+ .then(function(){return idbGet("priv")}).then(function(k){if(!k)throw 0;return openData(k)}).catch(function(){go("fid","No se ha reconocido. Prueba otra vez o usa el PIN")})}
+async function openData(priv){var d=lsGet("nett_dev");if(!BLOB)return go("codigo","Aún no hay datos publicados");var r=BLOB.r.find(function(x){return x.id==d.id});if(!r)return go("codigo");
+ var raw=await crypto.subtle.decrypt({name:"RSA-OAEP"},priv,b64(r.k)),key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]),pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(BLOB.i)},key,b64(BLOB.c));
+ window.__D=JSON.parse(new TextDecoder().decode(pt));$("lock").hidden=true;$("appwrap").hidden=false;if(!window.__ran){window.__ran=1;new Function($("appjs").textContent)()}}
+var hid=0;document.addEventListener("visibilitychange",function(){if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>300000)location.reload()});
+fetch("data.enc.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(b){BLOB=b;
+ var d=lsGet("nett_dev");if(!d)return go("crear");if(!b||!b.r.some(function(r){return r.id==d.id}))return go("codigo");go(lsGet("nett_fid")?"fid":"pin");if(lsGet("nett_fid"))fidGo()});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+</script></body></html>

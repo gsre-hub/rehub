@@ -1,0 +1,4 @@
+var VERSION='nett-v1',APP=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',function(e){e.waitUntil(caches.open(VERSION).then(function(c){return c.addAll(APP)}).then(function(){return self.skipWaiting()}))});
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==VERSION}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener('fetch',function(e){var q=e.request;if(q.method!=='GET'||new URL(q.url).origin!==self.location.origin)return;e.respondWith(fetch(q).then(function(r){var c=r.clone();caches.open(VERSION).then(function(x){x.put(q,c)});return r}).catch(function(){return caches.match(q,{ignoreSearch:true}).then(function(r){return r||caches.match('./index.html')})}))});
